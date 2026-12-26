@@ -79,3 +79,35 @@ def test_recording_button_changes_to_stop_icon_without_text(qapp):
     assert panel.record_button.text() == ""
     assert panel.record_button.toolTip() == "Остановить запись"
     assert not panel.record_button.icon().isNull()
+
+
+def test_long_text_wraps_without_horizontal_overflow_or_effect_cache(qapp):
+    panel = DictationPanel()
+    panel.set_theme("dark")
+    panel.show()
+    long_text = "\n\n".join(
+        f"Абзац {index}: длинная расшифровка с несколькими строками, "
+        f"которая должна оставаться внутри текстового поля. {'оченьдлинноеслово' * 3}"
+        for index in range(80)
+    )
+
+    panel.prepare_for_session()
+    panel.recording_started()
+    panel.set_partial(long_text[: len(long_text) // 2])
+    panel.processing_started()
+    panel.set_final_text(long_text)
+    QTest.qWait(120)
+
+    assert panel.text() == long_text
+    assert panel.editor.lineWrapMode() == panel.editor.LineWrapMode.WidgetWidth
+    assert panel.editor.horizontalScrollBar().maximum() == 0
+    assert panel.editor.verticalScrollBar().maximum() > 0
+    ancestor = panel.editor
+    while ancestor is not None:
+        assert ancestor.graphicsEffect() is None
+        ancestor = ancestor.parentWidget()
+    image = panel.editor.viewport().grab()
+    assert not image.isNull()
+    assert image.size() == panel.editor.viewport().size()
+    panel.close()
+
