@@ -25,7 +25,7 @@ def main() -> None:
     controller.panel.recording_started()
     controller.panel.set_partial("Проверка потоковой расшифровки")
     controller.panel.processing_started()
-    controller.panel.set_final_text("Проверка потоковой расшифровка завершена.")
+    controller.panel.set_final_text("Проверка потоковой расшифровки завершена.")
 
     def capture() -> None:
         for theme in ("light", "dark"):
