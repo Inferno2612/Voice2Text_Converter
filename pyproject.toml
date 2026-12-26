@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voice-detector"
-version = "0.2.0"
+version = "0.2.1"
 description = "Локальная голосовая панель для Windows 11"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
