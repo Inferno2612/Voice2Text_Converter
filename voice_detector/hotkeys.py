@@ -42,11 +42,31 @@ class GlobalHotkey:
         self._modifiers: list[str] = []
         self._active = False
 
+    def is_healthy(self) -> bool:
+        """Проверяет потоки keyboard: при раннем входе Windows hook может завершиться."""
+        if self._keyboard is None or not self.hotkey or (self._handler is None and self._hook is None):
+            return False
+        listener = getattr(self._keyboard, "_listener", None)
+        listening_thread = getattr(listener, "listening_thread", None)
+        processing_thread = getattr(listener, "processing_thread", None)
+        return bool(
+            getattr(listener, "listening", False)
+            and listening_thread is not None
+            and listening_thread.is_alive()
+            and processing_thread is not None
+            and processing_thread.is_alive()
+        )
+
     def start(self, hotkey: str, mode: str) -> None:
         self.stop()
         try:
             import keyboard
             self._keyboard = keyboard
+            listener = getattr(keyboard, "_listener", None)
+            listening_thread = getattr(listener, "listening_thread", None)
+            if listening_thread is not None and not listening_thread.is_alive():
+                # GenericListener иначе не перезапустит завершившийся Windows hook.
+                listener.listening = False
             self.hotkey = normalize_hotkey(hotkey)
             self.mode = mode
             if mode == "toggle":

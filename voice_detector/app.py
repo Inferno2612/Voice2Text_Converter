@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QAction, QCursor
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
@@ -43,7 +43,12 @@ class VoiceDetectorApp(QObject):
         self._cleaned = False
         self._build_tray()
         self._connect()
-        self.register_hotkey()
+        self._hotkey_retry_timer = QTimer(self)
+        self._hotkey_retry_timer.setSingleShot(True)
+        self._hotkey_retry_timer.timeout.connect(self.register_hotkey)
+        self._hotkey_watchdog = QTimer(self)
+        self._hotkey_watchdog.setInterval(5000)
+        self._hotkey_watchdog.timeout.connect(self._check_hotkey)
         self.qt_app.aboutToQuit.connect(self.cleanup)
 
     def _build_tray(self) -> None:
@@ -92,14 +97,25 @@ class VoiceDetectorApp(QObject):
             self.panel.show_panel()
         if not tray_available:
             self.panel.show_notice("Системный трей недоступен; не закрывайте последнее окно через диспетчер задач.")
+        # Во время входа в Windows служба ввода ещё может быть не готова.
+        self._hotkey_retry_timer.start(4000 if background else 0)
+        self._hotkey_watchdog.start()
+
+    def _check_hotkey(self) -> None:
+        if self.hotkey.is_healthy():
+            return
+        log.warning("Слушатель хоткея не активен; выполняется повторная регистрация")
+        self.register_hotkey()
 
     def register_hotkey(self) -> None:
+        self._hotkey_retry_timer.stop()
         try:
             self.hotkey.start(self.config.hotkey, self.config.hotkey_mode)
             log.info("Зарегистрирован хоткей %s, режим %s", self.config.hotkey, self.config.hotkey_mode)
         except HotkeyError as exc:
             log.error("%s", exc)
             self.panel.set_error(str(exc))
+            self._hotkey_retry_timer.start(5000)
 
     def hotkey_pressed(self) -> None:
         state = self.panel.machine.state
@@ -203,6 +219,8 @@ class VoiceDetectorApp(QObject):
         if self._cleaned:
             return
         self._cleaned = True
+        self._hotkey_retry_timer.stop()
+        self._hotkey_watchdog.stop()
         self.hotkey.stop()
         self.worker.shutdown()
         self.tray.hide()

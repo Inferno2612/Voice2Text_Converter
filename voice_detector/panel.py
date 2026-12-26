@@ -3,11 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer, Signal, QByteArray, QSize
-from PySide6.QtGui import QColor, QCloseEvent, QCursor, QGuiApplication, QIcon, QLinearGradient, QMouseEvent, QPainter, QPaintEvent, QPen, QPixmap, QShowEvent, QShortcut, QKeySequence
+from PySide6.QtGui import QColor, QCloseEvent, QCursor, QGuiApplication, QIcon, QLinearGradient, QMouseEvent, QPainter, QPaintEvent, QPen, QPixmap, QShowEvent, QShortcut, QKeySequence, QTextCursor
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QFrame,
-    QGraphicsDropShadowEffect,
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
@@ -129,11 +128,8 @@ class DictationPanel(QWidget):
         outer.setContentsMargins(8, 8, 8, 8)
         self.glass = GlassFrame()
         outer.addWidget(self.glass)
-        shadow = QGraphicsDropShadowEffect(self.glass)
-        shadow.setBlurRadius(26)
-        shadow.setOffset(0, 5)
-        shadow.setColor(QColor(0, 0, 0, 85))
-        self.glass.setGraphicsEffect(shadow)
+        # Не применяем QGraphicsEffect к контейнеру редактора: offscreen-кеш
+        # эффекта оставляет устаревшие фрагменты текста при прокрутке и замене документа.
         layout = QVBoxLayout(self.glass)
         layout.setContentsMargins(16, 11, 16, 10)
         layout.setSpacing(8)
@@ -209,6 +205,8 @@ class DictationPanel(QWidget):
         self.editor.setObjectName("dictationText")
         self.editor.setPlaceholderText("Нажмите глобальный хоткей и начните говорить…")
         self.editor.setAcceptRichText(False)
+        self.editor.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
+        self.editor.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.editor.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.editor.textChanged.connect(self._update_buttons)
         layout.addWidget(self.editor, 1)
@@ -354,6 +352,11 @@ class DictationPanel(QWidget):
         self._record_timer.stop()
         self.editor.setPlainText(text)
         self.highlighter.finish()
+        # Полная перерисовка документа после замены потокового варианта финальным.
+        self.editor.document().markContentsDirty(0, self.editor.document().characterCount())
+        self.editor.viewport().update()
+        self.editor.moveCursor(QTextCursor.MoveOperation.End)
+        self.editor.ensureCursorVisible()
         self._set_state(DictationState.READY)
         self.notice.setText("Текст можно редактировать, копировать и сохранять.")
 
