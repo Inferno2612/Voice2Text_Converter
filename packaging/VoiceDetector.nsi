@@ -4,7 +4,7 @@ ManifestDPIAware true
 
 !define APP_NAME "Voice Detector"
 !define APP_EXE "VoiceDetector.exe"
-!define APP_VERSION "0.2.0"
+!define APP_VERSION "0.2.1"
 !define APP_ID "VoiceDetector"
 !define ROOT_DIR ".."
 
